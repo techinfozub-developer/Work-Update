@@ -43,7 +43,7 @@
       <nav>
         <button class="nav-btn active" data-page="dashboard">▦ Dashboard</button>
         <button class="nav-btn" data-page="planner" id="plannerNav">＋ Daily Planner</button>
-        <button class="nav-btn" data-page="history">◷ Work Timeline</button>
+        <button class="nav-btn" data-page="history" id="historyNav">◷ Work Timeline</button>
       </nav>
       <button id="logoutBtn" class="logout-btn">↪ Logout</button>
     </aside>
@@ -60,7 +60,6 @@
         </div>
       </header>
 
-      <!-- EMPLOYEE DASHBOARD -->
       <section id="userDashboard" class="page">
         <div class="welcome">
           <div>
@@ -79,12 +78,10 @@
 
         <div class="section-heading">
           <div><h3>Today's Work</h3><p class="muted">Your planned tasks and current status</p></div>
-          <button class="outline-btn" data-goto="history">View timeline</button>
         </div>
         <div id="userTodayTasks" class="task-list"></div>
       </section>
 
-      <!-- MANAGER DASHBOARD -->
       <section id="managerDashboard" class="page hidden">
         <div class="welcome">
           <div>
@@ -116,7 +113,6 @@
         <div id="managerAlertsList" class="task-list"></div>
       </section>
 
-      <!-- DAILY PLANNER -->
       <section id="plannerPage" class="page hidden">
         <div class="section-heading">
           <div><h3>Daily Work Planner</h3><p class="muted">Plan your work before starting the day.</p></div>
@@ -144,26 +140,39 @@
           <button class="primary-btn" type="submit">＋ Add to today's plan</button>
         </form>
 
-        <div class="section-heading"><div><h3>Today's Plan</h3><p class="muted">Update your progress at the end of the day.</p></div></div>
+        <div class="section-heading">
+          <div><h3>Today's Plan</h3><p class="muted">Update your progress at the end of the day.</p></div>
+        </div>
         <div id="plannerTasks" class="task-list"></div>
       </section>
 
-      <!-- WORK TIMELINE -->
+      <!-- MANAGER-ONLY WORK HISTORY -->
       <section id="historyPage" class="page hidden">
         <div class="section-heading">
-          <div><h3>Work Timeline</h3><p class="muted">Track work updates and manager decisions.</p></div>
-          <select id="historyFilter" class="hidden">
-            <option value="all">All employees</option>
-            <option value="EMP001">Employee 1</option>
-            <option value="EMP002">Employee 2</option>
-          </select>
+          <div>
+            <h3>Work Timeline</h3>
+            <p class="muted">Track work updates and manager decisions.</p>
+          </div>
+          <div class="history-filters">
+            <select id="historyFilter">
+              <option value="all">All employees</option>
+              <option value="EMP001">Employee 1</option>
+              <option value="EMP002">Employee 2</option>
+            </select>
+
+            <select id="historyActionFilter">
+              <option value="all">All Actions</option>
+              <option value="deleted">Deleted</option>
+              <option value="approved">Approved</option>
+              <option value="changes">Changes Requested</option>
+            </select>
+          </div>
         </div>
         <div id="timelineList" class="timeline"></div>
       </section>
     </main>
   </div>
 
-  <!-- UPDATE WORK MODAL -->
   <div id="updateModal" class="modal hidden">
     <div class="modal-card">
       <div class="modal-header">
