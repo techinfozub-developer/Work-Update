@@ -1,3 +1,4 @@
+
 const USERS = {
   MGR001: { password: "1234", name: "Manager", role: "manager" },
   EMP001: { password: "1234", name: "Employee 1", role: "user" },
@@ -106,6 +107,34 @@ function addTimeline(task, message) {
   });
 }
 
+// MIGRATE OLD REASONS
+function migrateTaskReasons() {
+  let changed = false;
+
+  tasks.forEach(task => {
+    if (task.status === "pending" && task.blocker) {
+      if (!task.pendingReason) {
+        task.pendingReason = task.blocker;
+      }
+
+      task.blocker = "";
+      changed = true;
+    }
+
+    if (!task.pendingReason) {
+      task.pendingReason = "";
+    }
+
+    if (!task.blocker) {
+      task.blocker = "";
+    }
+  });
+
+  if (changed || tasks.length) {
+    saveTasks();
+  }
+}
+
 function migrateHistoryIds() {
   let taskChanged = false;
   let deletedChanged = false;
@@ -212,6 +241,27 @@ function taskCard(task, managerView = false) {
     `;
   }
 
+  // SHOW REASON BASED ON STATUS
+  let reasonHTML = "";
+
+  if (task.status === "pending" && task.pendingReason) {
+    reasonHTML = `
+      <div class="feedback-box">
+        <strong>Pending Reason:</strong>
+        ${escapeHTML(task.pendingReason)}
+      </div>
+    `;
+  }
+
+  if (task.status === "blocked" && task.blocker) {
+    reasonHTML = `
+      <div class="warning-box">
+        <strong>Blocker:</strong>
+        ${escapeHTML(task.blocker)}
+      </div>
+    `;
+  }
+
   return `
     <article class="task-card">
 
@@ -236,9 +286,7 @@ function taskCard(task, managerView = false) {
         ` : ""}
 
         <span>📅 Planned: ${formatDate(task.plannedDate)}</span>
-
         <span>⏰ Deadline: ${formatDate(task.deadline)}</span>
-
         <span>⌛ Estimate: ${escapeHTML(task.hours)} hours</span>
 
       </div>
@@ -250,12 +298,7 @@ function taskCard(task, managerView = false) {
         </div>
       ` : ""}
 
-      ${task.blocker ? `
-        <div class="warning-box">
-          <strong>Blocker:</strong>
-          ${escapeHTML(task.blocker)}
-        </div>
-      ` : ""}
+      ${reasonHTML}
 
       ${task.feedback ? `
         <div class="feedback-box">
@@ -310,9 +353,7 @@ $("loginForm").addEventListener("submit", event => {
   }
 
   currentUser = { id, ...user };
-
   sessionStorage.setItem(SESSION_KEY, id);
-
   $("loginError").textContent = "";
 
   openApp();
@@ -357,7 +398,6 @@ function openApp() {
 
 $("logoutBtn").addEventListener("click", () => {
   sessionStorage.removeItem(SESSION_KEY);
-
   currentUser = null;
 
   $("appPage").classList.add("hidden");
@@ -458,6 +498,7 @@ $("planForm").addEventListener("submit", event => {
     hours,
     status: "planned",
     actualWork: "",
+    pendingReason: "",
     blocker: "",
     notes: "",
     feedback: "",
@@ -472,7 +513,6 @@ $("planForm").addEventListener("submit", event => {
   addTimeline(task, "Work added to daily plan");
 
   saveTasks();
-
   $("planForm").reset();
 
   showToast("Work added to today's plan.");
@@ -519,6 +559,31 @@ function renderPlanner() {
     : renderEmpty("No tasks planned for today. Add your first task above.");
 }
 
+// UPDATE REASON FIELD LABEL AND VALUE
+function updateReasonField() {
+  const status = $("updateStatus").value;
+  const reasonField = $("blockerReason");
+
+  const label = document.querySelector('label[for="blockerReason"]');
+
+  if (status === "pending") {
+    if (label) label.textContent = "Pending Reason";
+
+    reasonField.placeholder = "Enter why this work is still pending";
+    reasonField.required = true;
+  } else if (status === "blocked") {
+    if (label) label.textContent = "Blocker Reason";
+
+    reasonField.placeholder = "Enter what is blocking this work";
+    reasonField.required = true;
+  } else {
+    if (label) label.textContent = "Reason";
+
+    reasonField.placeholder = "No reason required";
+    reasonField.required = false;
+  }
+}
+
 // UPDATE PROGRESS
 function openUpdateModal(taskId) {
   if (!currentUser || currentUser.role !== "user") return;
@@ -535,8 +600,18 @@ function openUpdateModal(taskId) {
     task.status === "planned" ? "pending" : task.status;
 
   $("actualWork").value = task.actualWork || "";
-  $("blockerReason").value = task.blocker || "";
+
+  if ($("updateStatus").value === "pending") {
+    $("blockerReason").value = task.pendingReason || "";
+  } else if ($("updateStatus").value === "blocked") {
+    $("blockerReason").value = task.blocker || "";
+  } else {
+    $("blockerReason").value = "";
+  }
+
   $("updateNotes").value = task.notes || "";
+
+  updateReasonField();
 
   $("updateModal").classList.remove("hidden");
 }
@@ -546,9 +621,24 @@ $("closeModal").addEventListener("click", () => {
 });
 
 $("updateStatus").addEventListener("change", () => {
-  if ($("updateStatus").value === "completed") {
+  const task = tasks.find(t =>
+    t.id === $("updateTaskId").value &&
+    t.userId === currentUser?.id
+  );
+
+  if (!task) return;
+
+  const newStatus = $("updateStatus").value;
+
+  if (newStatus === "pending") {
+    $("blockerReason").value = task.pendingReason || "";
+  } else if (newStatus === "blocked") {
+    $("blockerReason").value = task.blocker || "";
+  } else {
     $("blockerReason").value = "";
   }
+
+  updateReasonField();
 });
 
 $("updateForm").addEventListener("submit", event => {
@@ -567,19 +657,28 @@ $("updateForm").addEventListener("submit", event => {
   const newStatus = $("updateStatus").value;
 
   const actual = $("actualWork").value.trim();
-  const blocker = $("blockerReason").value;
+  const reason = $("blockerReason").value.trim();
   const notes = $("updateNotes").value.trim();
 
   if (
     (newStatus === "blocked" || newStatus === "pending") &&
-    !blocker
+    !reason
   ) {
-    return showToast("Please select a reason.");
+    return showToast("Please enter a reason.");
   }
 
   task.status = newStatus;
   task.actualWork = actual;
-  task.blocker = newStatus === "completed" ? "" : blocker;
+
+  // SEPARATE REASON STORAGE
+  if (newStatus === "pending") {
+    task.pendingReason = reason;
+  }
+
+  if (newStatus === "blocked") {
+    task.blocker = reason;
+  }
+
   task.notes = notes;
   task.updatedAt = new Date().toISOString();
   task.reviewStatus = "";
@@ -591,8 +690,12 @@ $("updateForm").addEventListener("submit", event => {
     );
   }
 
-  if (blocker) {
-    addTimeline(task, `Blocker reported: ${blocker}`);
+  if (newStatus === "pending" && reason) {
+    addTimeline(task, `Pending reason reported: ${reason}`);
+  }
+
+  if (newStatus === "blocked" && reason) {
+    addTimeline(task, `Blocker reported: ${reason}`);
   }
 
   if (actual) {
@@ -627,7 +730,6 @@ function renderManagerDashboard() {
   if (!currentUser || currentUser.role !== "manager") return;
 
   const list = filteredManagerTasks();
-
   const todays = list.filter(t => t.plannedDate === today());
 
   $("mgrPlanned").textContent = todays.length;
@@ -673,7 +775,6 @@ function approveTask(taskId) {
   saveTasks();
 
   showToast("Work approved.");
-
   renderManagerDashboard();
 }
 
@@ -720,7 +821,6 @@ $("feedbackForm").addEventListener("submit", event => {
   $("feedbackForm").reset();
 
   showToast("Feedback sent to employee.");
-
   renderManagerDashboard();
 });
 
@@ -763,7 +863,6 @@ function deleteTask(taskId) {
   saveDeletedHistory();
 
   tasks.splice(index, 1);
-
   saveTasks();
 
   showToast("Work deleted. History retained.");
@@ -1049,7 +1148,6 @@ function deleteSelectedHistory() {
   historySelection.clear();
 
   showToast(`${count} history event(s) deleted.`);
-
   renderTimeline();
 }
 
@@ -1070,6 +1168,7 @@ $("historyActionFilter").addEventListener("change", () => {
 });
 
 // SESSION RESTORE
+migrateTaskReasons();
 migrateHistoryIds();
 
 const savedSession = sessionStorage.getItem(SESSION_KEY);
@@ -1098,6 +1197,7 @@ window.addEventListener("storage", event => {
   tasks = loadTasks();
   deletedHistory = loadDeletedHistory();
 
+  migrateTaskReasons();
   migrateHistoryIds();
 
   if (!currentUser) return;
