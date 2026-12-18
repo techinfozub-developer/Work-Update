@@ -1,4 +1,3 @@
-
 const USERS = {
   MGR001: { password: "1234", name: "Manager", role: "manager" },
   EMP001: { password: "1234", name: "Employee 1", role: "user" },
@@ -13,16 +12,13 @@ let tasks = loadTasks();
 let deletedHistory = loadDeletedHistory();
 let currentUser = null;
 let toastTimer;
-
 const historySelection = new Set();
-
 const $ = id => document.getElementById(id);
 
-// STORAGE
 function loadTasks() {
   try {
-    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
+    const data = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -34,8 +30,8 @@ function saveTasks() {
 
 function loadDeletedHistory() {
   try {
-    const saved = JSON.parse(localStorage.getItem(DELETED_HISTORY_KEY) || "[]");
-    return Array.isArray(saved) ? saved : [];
+    const data = JSON.parse(localStorage.getItem(DELETED_HISTORY_KEY) || "[]");
+    return Array.isArray(data) ? data : [];
   } catch {
     return [];
   }
@@ -45,7 +41,6 @@ function saveDeletedHistory() {
   localStorage.setItem(DELETED_HISTORY_KEY, JSON.stringify(deletedHistory));
 }
 
-// HELPERS
 function escapeHTML(value = "") {
   return String(value).replace(/[&<>"']/g, char => ({
     "&": "&amp;",
@@ -58,8 +53,7 @@ function escapeHTML(value = "") {
 
 function today() {
   const d = new Date();
-  const offset = d.getTimezoneOffset();
-  return new Date(d.getTime() - offset * 60000)
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
     .toISOString().slice(0, 10);
 }
 
@@ -86,8 +80,7 @@ function formatTime(date) {
 }
 
 function makeId() {
-  return "id_" + Date.now() + "_" +
-    Math.random().toString(36).slice(2, 9);
+  return "id_" + Date.now() + "_" + Math.random().toString(36).slice(2, 9);
 }
 
 function normalizeTaskTitle(title) {
@@ -95,20 +88,15 @@ function normalizeTaskTitle(title) {
 }
 
 function isDuplicateTask(userId, title, plannedDate) {
-  const normalizedTitle = normalizeTaskTitle(title);
-
   return tasks.some(task =>
     task.userId === userId &&
-    normalizeTaskTitle(task.title) === normalizedTitle &&
+    normalizeTaskTitle(task.title) === normalizeTaskTitle(title) &&
     task.plannedDate === plannedDate
   );
 }
 
-// TIMELINE EVENT
 function addTimeline(task, message) {
-  if (!Array.isArray(task.timeline)) {
-    task.timeline = [];
-  }
+  if (!Array.isArray(task.timeline)) task.timeline = [];
 
   task.timeline.unshift({
     id: makeId(),
@@ -118,21 +106,20 @@ function addTimeline(task, message) {
   });
 }
 
-// Ensure old history events also have IDs
 function migrateHistoryIds() {
-  let tasksChanged = false;
+  let taskChanged = false;
   let deletedChanged = false;
 
   tasks.forEach(task => {
     if (!Array.isArray(task.timeline)) {
       task.timeline = [];
-      tasksChanged = true;
+      taskChanged = true;
     }
 
     task.timeline.forEach(event => {
       if (!event.id) {
         event.id = makeId();
-        tasksChanged = true;
+        taskChanged = true;
       }
     });
   });
@@ -144,7 +131,7 @@ function migrateHistoryIds() {
     }
   });
 
-  if (tasksChanged) saveTasks();
+  if (taskChanged) saveTasks();
   if (deletedChanged) saveDeletedHistory();
 }
 
@@ -160,16 +147,15 @@ function showToast(message) {
 }
 
 function statusLabel(status) {
-  const labels = {
+  return ({
     planned: "Planned",
     completed: "Completed",
     pending: "Pending",
     blocked: "Blocked",
     approved: "Approved",
-    changes: "Changes requested"
-  };
-
-  return labels[status] || status;
+    changes: "Changes requested",
+    delayed: "Delayed"
+  })[status] || status;
 }
 
 function statusClass(status) {
@@ -186,7 +172,7 @@ function taskStatus(task) {
   return isDelayed(task) ? "delayed" : task.status;
 }
 
-// TOAST AND UI
+// TASK CARD
 function taskCard(task, managerView = false) {
   const delayed = isDelayed(task);
   const status = taskStatus(task);
@@ -205,8 +191,12 @@ function taskCard(task, managerView = false) {
         data-action="delete-user"
         data-id="${escapeHTML(task.id)}">
         Delete
-      </button>`;
-  } else if (task.status === "completed") {
+      </button>
+    `;
+  } else if (
+    task.status === "completed" &&
+    task.reviewStatus !== "approved"
+  ) {
     actions = `
       <button class="action-btn good"
         data-action="approve"
@@ -218,19 +208,13 @@ function taskCard(task, managerView = false) {
         data-action="feedback"
         data-id="${escapeHTML(task.id)}">
         Request changes
-      </button>`;
+      </button>
+    `;
   }
-
-  const blocker = task.blocker
-    ? `<div class="warning-box"><strong>Blocker:</strong> ${escapeHTML(task.blocker)}</div>`
-    : "";
-
-  const feedback = task.feedback
-    ? `<div class="feedback-box"><strong>Manager feedback:</strong> ${escapeHTML(task.feedback)}</div>`
-    : "";
 
   return `
     <article class="task-card">
+
       <div class="task-top">
         <div>
           <h4>${escapeHTML(task.title)}</h4>
@@ -238,37 +222,66 @@ function taskCard(task, managerView = false) {
         </div>
 
         <span class="status ${statusClass(status)}">
-          ${statusLabel(status)}
+          ${escapeHTML(statusLabel(status))}
         </span>
       </div>
 
       <div class="task-meta">
-        ${managerView
-          ? `<span>👤 ${escapeHTML(task.userName)} (${escapeHTML(task.userId)})</span>`
-          : ""}
+
+        ${managerView ? `
+          <span>
+            👤 ${escapeHTML(task.userName)}
+            (${escapeHTML(task.userId)})
+          </span>
+        ` : ""}
 
         <span>📅 Planned: ${formatDate(task.plannedDate)}</span>
+
         <span>⏰ Deadline: ${formatDate(task.deadline)}</span>
+
         <span>⌛ Estimate: ${escapeHTML(task.hours)} hours</span>
+
       </div>
 
-      ${task.actualWork
-        ? `<div class="feedback-box"><strong>Actual work:</strong> ${escapeHTML(task.actualWork)}</div>`
-        : ""}
+      ${task.actualWork ? `
+        <div class="feedback-box">
+          <strong>Actual work:</strong>
+          ${escapeHTML(task.actualWork)}
+        </div>
+      ` : ""}
 
-      ${blocker}
-      ${feedback}
+      ${task.blocker ? `
+        <div class="warning-box">
+          <strong>Blocker:</strong>
+          ${escapeHTML(task.blocker)}
+        </div>
+      ` : ""}
 
-      ${delayed
-        ? `<div class="warning-box">⚠️ Deadline crossed. This work is delayed.</div>`
-        : ""}
+      ${task.feedback ? `
+        <div class="feedback-box">
+          <strong>Manager feedback:</strong>
+          ${escapeHTML(task.feedback)}
+        </div>
+      ` : ""}
 
-      ${task.reviewStatus === "approved"
-        ? `<div class="feedback-box">✓ Approved by manager</div>`
-        : ""}
+      ${delayed ? `
+        <div class="warning-box">
+          ⚠️ Deadline crossed. This work is delayed.
+        </div>
+      ` : ""}
 
-      <div class="task-actions">${actions}</div>
-    </article>`;
+      ${task.reviewStatus === "approved" ? `
+        <div class="feedback-box">
+          ✓ Approved by manager
+        </div>
+      ` : ""}
+
+      <div class="task-actions">
+        ${actions}
+      </div>
+
+    </article>
+  `;
 }
 
 function renderEmpty(message) {
@@ -297,9 +310,11 @@ $("loginForm").addEventListener("submit", event => {
   }
 
   currentUser = { id, ...user };
+
   sessionStorage.setItem(SESSION_KEY, id);
 
   $("loginError").textContent = "";
+
   openApp();
 });
 
@@ -308,10 +323,12 @@ function openApp() {
   $("appPage").classList.remove("hidden");
 
   $("sidebarName").textContent = currentUser.name;
+
   $("sidebarRole").textContent =
     currentUser.role === "manager" ? "Manager" : currentUser.id;
 
   $("welcomeName").textContent = currentUser.name;
+
   $("sidebarAvatar").textContent = currentUser.name.charAt(0);
   $("topAvatar").textContent = currentUser.name.charAt(0);
 
@@ -325,18 +342,27 @@ function openApp() {
     year: "numeric"
   });
 
-  $("plannerNav").classList.toggle("hidden", currentUser.role !== "user");
-  $("historyNav").classList.toggle("hidden", currentUser.role !== "manager");
+  $("plannerNav").classList.toggle(
+    "hidden",
+    currentUser.role !== "user"
+  );
+
+  $("historyNav").classList.toggle(
+    "hidden",
+    currentUser.role !== "manager"
+  );
 
   showPage("dashboard");
 }
 
 $("logoutBtn").addEventListener("click", () => {
   sessionStorage.removeItem(SESSION_KEY);
+
   currentUser = null;
 
   $("appPage").classList.add("hidden");
   $("loginPage").classList.remove("hidden");
+
   $("loginForm").reset();
 });
 
@@ -347,34 +373,37 @@ function showPage(page) {
   if (page === "planner" && currentUser.role !== "user") return;
   if (page === "history" && currentUser.role !== "manager") return;
 
-  const pages = {
+  const pageIds = {
     dashboard: currentUser.role === "manager"
       ? "managerDashboard"
       : "userDashboard",
+
     planner: "plannerPage",
     history: "historyPage"
   };
 
-  document.querySelectorAll(".page").forEach(el =>
-    el.classList.add("hidden")
-  );
+  document.querySelectorAll(".page").forEach(el => {
+    el.classList.add("hidden");
+  });
 
-  $(pages[page]).classList.remove("hidden");
+  $(pageIds[page]).classList.remove("hidden");
 
   document.querySelectorAll(".nav-btn").forEach(btn => {
     btn.classList.toggle("active", btn.dataset.page === page);
   });
 
-  $("pageTitle").textContent = {
+  $("pageTitle").textContent = ({
     dashboard: "Dashboard",
     planner: "Daily Work Planner",
-    history: "Work History"
-  }[page];
+    history: "Work Timeline"
+  })[page];
 
   if (page === "dashboard") {
-    currentUser.role === "manager"
-      ? renderManagerDashboard()
-      : renderUserDashboard();
+    if (currentUser.role === "manager") {
+      renderManagerDashboard();
+    } else {
+      renderUserDashboard();
+    }
   }
 
   if (page === "planner") renderPlanner();
@@ -382,14 +411,18 @@ function showPage(page) {
 }
 
 document.querySelectorAll(".nav-btn").forEach(btn => {
-  btn.addEventListener("click", () => showPage(btn.dataset.page));
+  btn.addEventListener("click", () => {
+    showPage(btn.dataset.page);
+  });
 });
 
 document.querySelectorAll("[data-goto]").forEach(btn => {
-  btn.addEventListener("click", () => showPage(btn.dataset.goto));
+  btn.addEventListener("click", () => {
+    showPage(btn.dataset.goto);
+  });
 });
 
-// ADD DAILY PLAN
+// CREATE PLAN
 $("planForm").addEventListener("submit", event => {
   event.preventDefault();
 
@@ -400,19 +433,18 @@ $("planForm").addEventListener("submit", event => {
   const hours = Number($("taskHours").value);
   const plannedDate = today();
 
-  if (!title || !deadline || !hours || hours <= 0) {
-    showToast("Please enter valid task details.");
-    return;
+  if (!title || !deadline || !hours || hours < 0.5 || hours > 24) {
+    return showToast("Please enter valid task details.");
   }
 
   if (deadline < today()) {
-    showToast("Deadline cannot be in the past.");
-    return;
+    return showToast("Deadline cannot be in the past.");
   }
 
   if (isDuplicateTask(currentUser.id, title, plannedDate)) {
-    showToast("Duplicate task! This work is already in today's plan.");
-    return;
+    return showToast(
+      "Duplicate task! This work is already in today's plan."
+    );
   }
 
   const task = {
@@ -449,7 +481,7 @@ $("planForm").addEventListener("submit", event => {
   renderUserDashboard();
 });
 
-// EMPLOYEE DASHBOARD
+// EMPLOYEE VIEWS
 function myTasks() {
   return tasks.filter(task => task.userId === currentUser.id);
 }
@@ -467,7 +499,7 @@ function renderUserDashboard() {
     list.filter(t => t.status === "completed").length;
 
   $("userPending").textContent =
-    list.filter(t => t.status === "pending" || t.status === "planned").length;
+    list.filter(t => ["pending", "planned"].includes(t.status)).length;
 
   $("userBlocked").textContent =
     list.filter(t => t.status === "blocked" || isDelayed(t)).length;
@@ -498,6 +530,7 @@ function openUpdateModal(taskId) {
   if (!task) return;
 
   $("updateTaskId").value = task.id;
+
   $("updateStatus").value =
     task.status === "planned" ? "pending" : task.status;
 
@@ -508,9 +541,9 @@ function openUpdateModal(taskId) {
   $("updateModal").classList.remove("hidden");
 }
 
-$("closeModal").addEventListener("click", () =>
-  $("updateModal").classList.add("hidden")
-);
+$("closeModal").addEventListener("click", () => {
+  $("updateModal").classList.add("hidden");
+});
 
 $("updateStatus").addEventListener("change", () => {
   if ($("updateStatus").value === "completed") {
@@ -532,13 +565,16 @@ $("updateForm").addEventListener("submit", event => {
 
   const oldStatus = task.status;
   const newStatus = $("updateStatus").value;
+
   const actual = $("actualWork").value.trim();
   const blocker = $("blockerReason").value;
   const notes = $("updateNotes").value.trim();
 
-  if ((newStatus === "blocked" || newStatus === "pending") && !blocker) {
-    showToast("Please select a reason.");
-    return;
+  if (
+    (newStatus === "blocked" || newStatus === "pending") &&
+    !blocker
+  ) {
+    return showToast("Please select a reason.");
   }
 
   task.status = newStatus;
@@ -548,7 +584,6 @@ $("updateForm").addEventListener("submit", event => {
   task.updatedAt = new Date().toISOString();
   task.reviewStatus = "";
 
-  // Save status change only when status actually changes
   if (oldStatus !== newStatus) {
     addTimeline(
       task,
@@ -592,6 +627,7 @@ function renderManagerDashboard() {
   if (!currentUser || currentUser.role !== "manager") return;
 
   const list = filteredManagerTasks();
+
   const todays = list.filter(t => t.plannedDate === today());
 
   $("mgrPlanned").textContent = todays.length;
@@ -600,7 +636,7 @@ function renderManagerDashboard() {
     todays.filter(t => t.status === "completed").length;
 
   $("mgrPending").textContent =
-    todays.filter(t => t.status === "pending" || t.status === "planned").length;
+    todays.filter(t => ["pending", "planned"].includes(t.status)).length;
 
   $("mgrAlerts").textContent =
     todays.filter(t => t.status === "blocked" || isDelayed(t)).length;
@@ -620,7 +656,7 @@ function renderManagerDashboard() {
 
 $("managerFilter").addEventListener("change", renderManagerDashboard);
 
-// MANAGER APPROVAL
+// APPROVE TASK
 function approveTask(taskId) {
   if (!currentUser || currentUser.role !== "manager") return;
 
@@ -637,13 +673,16 @@ function approveTask(taskId) {
   saveTasks();
 
   showToast("Work approved.");
+
   renderManagerDashboard();
 }
 
+// MANAGER FEEDBACK
 function openFeedbackModal(taskId) {
   if (!currentUser || currentUser.role !== "manager") return;
 
   const task = tasks.find(t => t.id === taskId);
+
   if (!task) return;
 
   $("feedbackTaskId").value = task.id;
@@ -652,9 +691,9 @@ function openFeedbackModal(taskId) {
   $("feedbackModal").classList.remove("hidden");
 }
 
-$("closeFeedback").addEventListener("click", () =>
-  $("feedbackModal").classList.add("hidden")
-);
+$("closeFeedback").addEventListener("click", () => {
+  $("feedbackModal").classList.add("hidden");
+});
 
 $("feedbackForm").addEventListener("submit", event => {
   event.preventDefault();
@@ -681,10 +720,11 @@ $("feedbackForm").addEventListener("submit", event => {
   $("feedbackForm").reset();
 
   showToast("Feedback sent to employee.");
+
   renderManagerDashboard();
 });
 
-// EMPLOYEE DELETE - RETAIN HISTORY
+// EMPLOYEE DELETE
 function deleteTask(taskId) {
   if (!currentUser || currentUser.role !== "user") return;
 
@@ -709,7 +749,7 @@ function deleteTask(taskId) {
     userName: task.userName
   }));
 
-  const deletionRecord = {
+  deletedHistory.push(...previousEvents, {
     id: makeId(),
     taskId: task.id,
     title: task.title,
@@ -718,13 +758,12 @@ function deleteTask(taskId) {
     message: "Task deleted by employee",
     by: `${currentUser.name} (${currentUser.id})`,
     at: deletedAt
-  };
-
-  deletedHistory.push(...previousEvents, deletionRecord);
+  });
 
   saveDeletedHistory();
 
   tasks.splice(index, 1);
+
   saveTasks();
 
   showToast("Work deleted. History retained.");
@@ -733,14 +772,13 @@ function deleteTask(taskId) {
   renderUserDashboard();
 }
 
-// ACTION HANDLING
+// ACTION BUTTONS
 document.addEventListener("click", event => {
   const button = event.target.closest("[data-action]");
 
   if (!button || !currentUser) return;
 
-  const action = button.dataset.action;
-  const id = button.dataset.id;
+  const { action, id } = button.dataset;
 
   if (action === "update" && currentUser.role === "user") {
     openUpdateModal(id);
@@ -759,16 +797,15 @@ document.addEventListener("click", event => {
   }
 });
 
-// HISTORY TOOLBAR
+// HISTORY SELECTION TOOLBAR
 function setupHistoryToolbar() {
   const timelineList = $("timelineList");
 
-  if (!timelineList) return;
-
-  if ($("historyToolbar")) return;
+  if (!timelineList || $("historyToolbar")) return;
 
   timelineList.insertAdjacentHTML("beforebegin", `
     <div class="history-toolbar" id="historyToolbar">
+
       <label class="history-select-all">
         <input type="checkbox" id="historySelectAll">
         Select all visible
@@ -776,12 +813,14 @@ function setupHistoryToolbar() {
 
       <span id="historySelectedCount">0 selected</span>
 
-      <button type="button"
+      <button
+        type="button"
         id="deleteSelectedHistory"
         class="history-delete-btn"
         disabled>
         Delete Selected
       </button>
+
     </div>
   `);
 }
@@ -797,24 +836,24 @@ function updateHistorySelectionUI() {
     $("deleteSelectedHistory").disabled = count === 0;
   }
 
-  const visibleCheckboxes = [
+  const checkboxes = [
     ...document.querySelectorAll(".history-event-checkbox")
   ];
 
-  const selectedVisible = visibleCheckboxes.filter(cb => cb.checked).length;
+  const selectedVisible = checkboxes.filter(cb => cb.checked).length;
 
   if ($("historySelectAll")) {
     $("historySelectAll").checked =
-      visibleCheckboxes.length > 0 &&
-      selectedVisible === visibleCheckboxes.length;
+      checkboxes.length > 0 &&
+      selectedVisible === checkboxes.length;
 
     $("historySelectAll").indeterminate =
       selectedVisible > 0 &&
-      selectedVisible < visibleCheckboxes.length;
+      selectedVisible < checkboxes.length;
   }
 }
 
-// MANAGER WORK HISTORY
+// RENDER TIMELINE
 function renderTimeline() {
   if (!currentUser || currentUser.role !== "manager") return;
 
@@ -823,7 +862,6 @@ function renderTimeline() {
 
   let events = [];
 
-  // Active task events
   tasks.forEach(task => {
     (task.timeline || []).forEach(item => {
       events.push({
@@ -838,7 +876,6 @@ function renderTimeline() {
     });
   });
 
-  // Deleted task events
   deletedHistory.forEach(item => {
     events.push({
       ...item,
@@ -847,7 +884,6 @@ function renderTimeline() {
     });
   });
 
-  // Employee filter
   const employeeFilter = $("historyFilter").value;
 
   if (employeeFilter !== "all") {
@@ -856,7 +892,6 @@ function renderTimeline() {
     );
   }
 
-  // Action filter
   const actionFilter = $("historyActionFilter").value;
 
   events = events.filter(item => {
@@ -886,15 +921,17 @@ function renderTimeline() {
     return true;
   });
 
-  // Latest first
   events.sort((a, b) =>
-    new Date(b.at).getTime() - new Date(a.at).getTime()
+    new Date(b.at || 0).getTime() -
+    new Date(a.at || 0).getTime()
   );
 
   $("timelineList").innerHTML = events.length
     ? events.map(item => `
       <div class="timeline-item history-event">
+
         <div class="history-event-heading">
+
           <label class="history-checkbox-label">
             <input
               type="checkbox"
@@ -906,12 +943,20 @@ function renderTimeline() {
           </label>
 
           <strong>${escapeHTML(item.message || "Activity")}</strong>
+
         </div>
 
         <p>📌 ${escapeHTML(item.title || "Untitled task")}</p>
-        <p>👤 ${escapeHTML(item.userName || "Unknown")} (${escapeHTML(item.userId || "")})</p>
+
+        <p>
+          👤 ${escapeHTML(item.userName || "Unknown")}
+          (${escapeHTML(item.userId || "")})
+        </p>
+
         <p>✍️ Action by: ${escapeHTML(item.by || "Unknown")}</p>
+
         <p>🕒 ${formatTime(item.at)}</p>
+
       </div>
     `).join("")
     : renderEmpty("No activities found for this filter.");
@@ -936,17 +981,13 @@ document.addEventListener("change", event => {
   }
 
   if (event.target.id === "historySelectAll") {
-    const checkboxes = document.querySelectorAll(".history-event-checkbox");
-
-    checkboxes.forEach(checkbox => {
+    document.querySelectorAll(".history-event-checkbox").forEach(checkbox => {
       checkbox.checked = event.target.checked;
 
-      const key = checkbox.dataset.key;
-
       if (event.target.checked) {
-        historySelection.add(key);
+        historySelection.add(checkbox.dataset.key);
       } else {
-        historySelection.delete(key);
+        historySelection.delete(checkbox.dataset.key);
       }
     });
 
@@ -958,14 +999,15 @@ document.addEventListener("change", event => {
 function deleteSelectedHistory() {
   if (!currentUser || currentUser.role !== "manager") return;
 
-  if (historySelection.size === 0) {
-    showToast("Please select history events first.");
-    return;
+  if (!historySelection.size) {
+    return showToast("Please select history events first.");
   }
 
   const count = historySelection.size;
 
-  if (!confirm(`Delete ${count} selected history event(s)? This cannot be undone.`)) {
+  if (!confirm(
+    `Delete ${count} selected history event(s)? This cannot be undone.`
+  )) {
     return;
   }
 
@@ -976,35 +1018,29 @@ function deleteSelectedHistory() {
     const parts = key.split("|");
 
     if (parts[0] === "active" && parts.length === 3) {
-      const taskId = parts[1];
-      const eventId = parts[2];
-
-      if (!activeSelections.has(taskId)) {
-        activeSelections.set(taskId, new Set());
+      if (!activeSelections.has(parts[1])) {
+        activeSelections.set(parts[1], new Set());
       }
 
-      activeSelections.get(taskId).add(eventId);
-    }
+      activeSelections.get(parts[1]).add(parts[2]);
 
-    if (parts[0] === "deleted" && parts.length === 2) {
+    } else if (parts[0] === "deleted" && parts.length === 2) {
       deletedSelections.add(parts[1]);
     }
   });
 
-  // Remove selected events from active tasks.
   tasks.forEach(task => {
     const selectedIds = activeSelections.get(task.id);
 
     if (selectedIds && Array.isArray(task.timeline)) {
-      task.timeline = task.timeline.filter(event =>
-        !selectedIds.has(event.id)
+      task.timeline = task.timeline.filter(item =>
+        !selectedIds.has(item.id)
       );
     }
   });
 
-  // Remove selected events from deleted task history.
-  deletedHistory = deletedHistory.filter(event =>
-    !deletedSelections.has(event.id)
+  deletedHistory = deletedHistory.filter(item =>
+    !deletedSelections.has(item.id)
   );
 
   saveTasks();
@@ -1018,7 +1054,7 @@ function deleteSelectedHistory() {
 }
 
 document.addEventListener("click", event => {
-  if (event.target.id === "deleteSelectedHistory") {
+  if (event.target.closest("#deleteSelectedHistory")) {
     deleteSelectedHistory();
   }
 });
@@ -1039,36 +1075,49 @@ migrateHistoryIds();
 const savedSession = sessionStorage.getItem(SESSION_KEY);
 
 if (savedSession && USERS[savedSession]) {
-  currentUser = { id: savedSession, ...USERS[savedSession] };
+  currentUser = {
+    id: savedSession,
+    ...USERS[savedSession]
+  };
+
   openApp();
 } else {
   $("loginPage").classList.remove("hidden");
   $("appPage").classList.add("hidden");
 }
 
-// CROSS-TAB STORAGE REFRESH
+// REFRESH DATA WHEN ANOTHER TAB UPDATES LOCAL STORAGE
 window.addEventListener("storage", event => {
   if (
-    event.key === STORAGE_KEY ||
-    event.key === DELETED_HISTORY_KEY
+    event.key !== STORAGE_KEY &&
+    event.key !== DELETED_HISTORY_KEY
   ) {
-    tasks = loadTasks();
-    deletedHistory = loadDeletedHistory();
+    return;
+  }
 
-    migrateHistoryIds();
+  tasks = loadTasks();
+  deletedHistory = loadDeletedHistory();
 
-    if (!currentUser) return;
+  migrateHistoryIds();
 
-    const activePage =
-      document.querySelector(".page:not(.hidden)")?.id;
+  if (!currentUser) return;
 
-    if (activePage === "managerDashboard") renderManagerDashboard();
-    if (activePage === "userDashboard") renderUserDashboard();
-    if (activePage === "plannerPage") renderPlanner();
+  const activePage = document.querySelector(".page:not(.hidden)")?.id;
 
-    if (activePage === "historyPage") {
-      historySelection.clear();
-      renderTimeline();
-    }
+  if (activePage === "managerDashboard") {
+    renderManagerDashboard();
+  }
+
+  if (activePage === "userDashboard") {
+    renderUserDashboard();
+  }
+
+  if (activePage === "plannerPage") {
+    renderPlanner();
+  }
+
+  if (activePage === "historyPage") {
+    historySelection.clear();
+    renderTimeline();
   }
 });

@@ -1,11 +1,11 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#f5f7fb" />
   <title>Work Intelligence Dashboard</title>
-  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
   <div id="loginPage" class="login-page">
@@ -13,18 +13,15 @@
       <div class="logo">WI</div>
       <h1>Work Intelligence</h1>
       <p class="muted">Sign in to continue</p>
-
       <form id="loginForm">
-        <label>Employee ID</label>
-        <input id="loginId" placeholder="Enter your ID" required />
-
-        <label>Password</label>
+        <label for="loginId">Employee ID</label>
+        <input id="loginId" autocomplete="username" placeholder="Enter your ID" required />
+        <label for="loginPassword">Password</label>
         <div class="password-wrap">
-          <input id="loginPassword" type="password" placeholder="Enter password" required />
+          <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter password" required />
           <button type="button" id="togglePassword" class="show-password">Show</button>
         </div>
-
-        <p id="loginError" class="error"></p>
+        <p id="loginError" class="error" role="alert"></p>
         <button class="primary-btn full-btn" type="submit">Login</button>
       </form>
     </div>
@@ -32,139 +29,83 @@
 
   <div id="appPage" class="app hidden">
     <aside class="sidebar">
-      <div class="brand"><span class="brand-icon">WI</span> Work Intelligence</div>
+      <div class="brand"><span class="brand-icon">WI</span><span>Work Intelligence</span></div>
       <div class="sidebar-user">
         <div class="avatar" id="sidebarAvatar">U</div>
-        <div>
-          <strong id="sidebarName">User</strong>
-          <small id="sidebarRole">Employee</small>
-        </div>
+        <div><strong id="sidebarName">User</strong><small id="sidebarRole">Employee</small></div>
       </div>
       <nav>
-        <button class="nav-btn active" data-page="dashboard">▦ Dashboard</button>
-        <button class="nav-btn" data-page="planner" id="plannerNav">＋ Daily Planner</button>
-        <button class="nav-btn" data-page="history" id="historyNav">◷ Work Timeline</button>
+        <button class="nav-btn active" data-page="dashboard">▦ <span>Dashboard</span></button>
+        <button class="nav-btn" data-page="planner" id="plannerNav">＋ <span>Daily Planner</span></button>
+        <button class="nav-btn" data-page="history" id="historyNav">◷ <span>Work Timeline</span></button>
       </nav>
-      <button id="logoutBtn" class="logout-btn">↪ Logout</button>
+      <button id="logoutBtn" class="logout-btn">↪ <span>Logout</span></button>
     </aside>
 
     <main class="main-content">
       <header class="topbar">
-        <div>
-          <h2 id="pageTitle">Dashboard</h2>
-          <p id="todayText" class="muted"></p>
-        </div>
-        <div class="topbar-right">
-          <span class="role-pill" id="rolePill">Employee</span>
-          <div class="avatar small-avatar" id="topAvatar">U</div>
-        </div>
+        <div><h2 id="pageTitle">Dashboard</h2><p id="todayText" class="muted"></p></div>
+        <div class="topbar-right"><span class="role-pill" id="rolePill">Employee</span><div class="avatar small-avatar" id="topAvatar">U</div></div>
       </header>
 
       <section id="userDashboard" class="page">
         <div class="welcome">
-          <div>
-            <h2>Welcome back, <span id="welcomeName">Employee</span> 👋</h2>
-            <p>Track your daily plan and work progress.</p>
-          </div>
+          <div><h2>Welcome back, <span id="welcomeName">Employee</span> 👋</h2><p>Track your daily plan and work progress.</p></div>
           <button class="primary-btn" data-goto="planner">＋ Create today's plan</button>
         </div>
-
         <div class="stats-grid">
           <div class="stat-card"><span>Today's Planned</span><strong id="userPlanned">0</strong></div>
           <div class="stat-card"><span>Completed</span><strong id="userCompleted">0</strong></div>
           <div class="stat-card"><span>Pending</span><strong id="userPending">0</strong></div>
           <div class="stat-card"><span>Blocked</span><strong id="userBlocked">0</strong></div>
         </div>
-
-        <div class="section-heading">
-          <div><h3>Today's Work</h3><p class="muted">Your planned tasks and current status</p></div>
-        </div>
+        <div class="section-heading"><div><h3>Today's Work</h3><p class="muted">Your planned tasks and current status</p></div></div>
         <div id="userTodayTasks" class="task-list"></div>
       </section>
 
       <section id="managerDashboard" class="page hidden">
-        <div class="welcome">
-          <div>
-            <h2>Team Overview</h2>
-            <p>Monitor employee plans, progress, blockers and delays.</p>
-          </div>
-        </div>
-
+        <div class="welcome"><div><h2>Team Overview</h2><p>Monitor employee plans, progress, blockers and delays.</p></div></div>
         <div class="stats-grid">
           <div class="stat-card"><span>Total Planned</span><strong id="mgrPlanned">0</strong></div>
           <div class="stat-card"><span>Completed</span><strong id="mgrCompleted">0</strong></div>
           <div class="stat-card"><span>Pending</span><strong id="mgrPending">0</strong></div>
           <div class="stat-card warning-stat"><span>Blocked / Delayed</span><strong id="mgrAlerts">0</strong></div>
         </div>
-
         <div class="section-heading">
           <div><h3>Employee Work Status</h3><p class="muted">Today's employee-wise performance</p></div>
-          <select id="managerFilter">
-            <option value="all">All employees</option>
-            <option value="EMP001">Employee 1</option>
-            <option value="EMP002">Employee 2</option>
+          <select id="managerFilter" aria-label="Filter employees">
+            <option value="all">All employees</option><option value="EMP001">Employee 1</option><option value="EMP002">Employee 2</option>
           </select>
         </div>
         <div id="managerTasks" class="task-list"></div>
-
-        <div class="section-heading">
-          <div><h3>Alerts & Blockers</h3><p class="muted">Tasks that need your attention</p></div>
-        </div>
+        <div class="section-heading"><div><h3>Alerts &amp; Blockers</h3><p class="muted">Tasks that need your attention</p></div></div>
         <div id="managerAlertsList" class="task-list"></div>
       </section>
 
       <section id="plannerPage" class="page hidden">
-        <div class="section-heading">
-          <div><h3>Daily Work Planner</h3><p class="muted">Plan your work before starting the day.</p></div>
-        </div>
-
+        <div class="section-heading"><div><h3>Daily Work Planner</h3><p class="muted">Plan your work before starting the day.</p></div></div>
         <form id="planForm" class="form-card">
           <div class="form-grid">
-            <div class="field full-field">
-              <label>Work title</label>
-              <input id="taskTitle" maxlength="100" placeholder="Example: Complete dashboard UI" required />
-            </div>
-            <div class="field full-field">
-              <label>Work description</label>
-              <textarea id="taskDescription" rows="3" placeholder="Describe what you plan to do"></textarea>
-            </div>
-            <div class="field">
-              <label>Expected completion date</label>
-              <input id="taskDeadline" type="date" required />
-            </div>
-            <div class="field">
-              <label>Estimated hours</label>
-              <input id="taskHours" type="number" min="0.5" max="24" step="0.5" placeholder="0" required />
-            </div>
+            <div class="field full-field"><label for="taskTitle">Work title</label><input id="taskTitle" maxlength="100" placeholder="Example: Complete dashboard UI" required /></div>
+            <div class="field full-field"><label for="taskDescription">Work description</label><textarea id="taskDescription" rows="3" placeholder="Describe what you plan to do"></textarea></div>
+            <div class="field"><label for="taskDeadline">Expected completion date</label><input id="taskDeadline" type="date" required /></div>
+            <div class="field"><label for="taskHours">Estimated hours</label><input id="taskHours" type="number" min="0.5" max="24" step="0.5" placeholder="0" required /></div>
           </div>
           <button class="primary-btn" type="submit">＋ Add to today's plan</button>
         </form>
-
-        <div class="section-heading">
-          <div><h3>Today's Plan</h3><p class="muted">Update your progress at the end of the day.</p></div>
-        </div>
+        <div class="section-heading"><div><h3>Today's Plan</h3><p class="muted">Update your progress at the end of the day.</p></div></div>
         <div id="plannerTasks" class="task-list"></div>
       </section>
 
-      <!-- MANAGER-ONLY WORK HISTORY -->
       <section id="historyPage" class="page hidden">
-        <div class="section-heading">
-          <div>
-            <h3>Work Timeline</h3>
-            <p class="muted">Track work updates and manager decisions.</p>
-          </div>
+        <div class="section-heading history-heading">
+          <div><h3>Work Timeline</h3><p class="muted">Track work updates and manager decisions.</p></div>
           <div class="history-filters">
-            <select id="historyFilter">
-              <option value="all">All employees</option>
-              <option value="EMP001">Employee 1</option>
-              <option value="EMP002">Employee 2</option>
+            <select id="historyFilter" aria-label="Filter by employee">
+              <option value="all">All employees</option><option value="EMP001">Employee 1</option><option value="EMP002">Employee 2</option>
             </select>
-
-            <select id="historyActionFilter">
-              <option value="all">All Actions</option>
-              <option value="deleted">Deleted</option>
-              <option value="approved">Approved</option>
-              <option value="changes">Changes Requested</option>
+            <select id="historyActionFilter" aria-label="Filter by activity">
+              <option value="all">All Activities</option><option value="created">Work Created</option><option value="status">Status Changes</option><option value="approved">Approved</option><option value="changes">Changes Requested</option><option value="deleted">Deleted</option>
             </select>
           </div>
         </div>
@@ -175,31 +116,15 @@
 
   <div id="updateModal" class="modal hidden">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>Update Work Progress</h3>
-        <button type="button" class="close-btn" id="closeModal">×</button>
-      </div>
+      <div class="modal-header"><h3>Update Work Progress</h3><button type="button" class="close-btn" id="closeModal" aria-label="Close">×</button></div>
       <form id="updateForm">
         <input type="hidden" id="updateTaskId" />
-        <label>Current status</label>
-        <select id="updateStatus" required>
-          <option value="completed">Completed</option>
-          <option value="pending">Pending</option>
-          <option value="blocked">Blocked</option>
-        </select>
-        <label>What did you complete?</label>
-        <textarea id="actualWork" rows="3" placeholder="Describe actual work done"></textarea>
-        <label>Blocker reason (if blocked or pending)</label>
-        <select id="blockerReason">
-          <option value="">Select reason</option>
-          <option>Client response pending</option>
-          <option>Technical issue</option>
-          <option>Requirement unclear</option>
-          <option>Waiting for another team member</option>
-          <option>Other</option>
-        </select>
-        <label>Additional notes</label>
-        <textarea id="updateNotes" rows="2" placeholder="Any additional information"></textarea>
+        <label for="updateStatus">Current status</label>
+        <select id="updateStatus" required><option value="completed">Completed</option><option value="pending">Pending</option><option value="blocked">Blocked</option></select>
+        <label for="actualWork">What did you complete?</label><textarea id="actualWork" rows="3" placeholder="Describe actual work done"></textarea>
+        <label for="blockerReason">Blocker reason (if blocked or pending)</label>
+        <select id="blockerReason"><option value="">Select reason</option><option>Client response pending</option><option>Technical issue</option><option>Requirement unclear</option><option>Waiting for another team member</option><option>Other</option></select>
+        <label for="updateNotes">Additional notes</label><textarea id="updateNotes" rows="2" placeholder="Any additional information"></textarea>
         <button class="primary-btn full-btn" type="submit">Save progress</button>
       </form>
     </div>
@@ -207,20 +132,15 @@
 
   <div id="feedbackModal" class="modal hidden">
     <div class="modal-card">
-      <div class="modal-header">
-        <h3>Manager Feedback</h3>
-        <button type="button" class="close-btn" id="closeFeedback">×</button>
-      </div>
+      <div class="modal-header"><h3>Manager Feedback</h3><button type="button" class="close-btn" id="closeFeedback" aria-label="Close">×</button></div>
       <form id="feedbackForm">
         <input type="hidden" id="feedbackTaskId" />
-        <label>Feedback / reason for changes</label>
-        <textarea id="feedbackText" rows="4" placeholder="Enter feedback for employee" required></textarea>
+        <label for="feedbackText">Feedback / reason for changes</label><textarea id="feedbackText" rows="4" placeholder="Enter feedback for employee" required></textarea>
         <button class="primary-btn full-btn" type="submit">Save feedback</button>
       </form>
     </div>
   </div>
-
-  <div id="toast" class="toast hidden"></div>
-  <script src="script.js"></script>
+  <div id="toast" class="toast hidden" role="status"></div>
+  <script src="./script.js" defer></script>
 </body>
 </html>
